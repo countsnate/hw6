@@ -35,7 +35,8 @@ struct LinearProber : public Prober<KeyType> {
     {
         // Complete the condition below that indicates failure
         // to find the key or an empty slot
-        if( /* Fill me in */ ) {
+        // til within the bounds of the table size 
+        if(this->numProbes_ >=this->m_) {
             return this->npos; 
         }
         HASH_INDEX_T loc = (this->start_ + this->numProbes_) % this->m_;
@@ -102,7 +103,18 @@ public:
     // To be completed
     HASH_INDEX_T next() 
     {
+      // already at max table?A
+      if(this->numProbes_>= this->m_) {  
+        return this->npos;  // tried every spot in max table size
+      }
+      HASH_INDEX_T nextSpot = (this->start_+this->numProbes_*dhstep_) % this->m_;
+      // hasing 
+        // mod by table size mutlipl by step size
+      // probe again and return 
 
+      this->numProbes_++; // go forward by 1 
+      // return 
+      return nextSpot; 
 
 
     }
@@ -270,6 +282,10 @@ private:
     HASH_INDEX_T mIndex_;  // index to CAPACITIES
 
     // ADD MORE DATA MEMBERS HERE, AS NECESSARY
+    //loading factor 
+    double lf; 
+    size_t Icount;  // track key value pairsnon rem 
+    size_t fsCount;   // filled slots track 
 
 };
 
@@ -293,13 +309,30 @@ HashTable<K,V,Prober,Hash,KEqual>::HashTable(
        :  hash_(hash), kequal_(kequal), prober_(prober)
 {
     // Initialize any other data members as necessary
+    // save resizealpha into va 
+    lf = resizeAlpha; 
+    //initialize the counters 
+    Icount = 0; 
+    fsCount=0; 
+          totalProbes_=0; //probes as
+    // set indexing and probing 
+      mIndex_=0;  
 
+
+    // resize table 
+    table_.resize(CAPACITIES[0],nullptr); // table starts with 11 set at null
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 HashTable<K,V,Prober,Hash,KEqual>::~HashTable()
 {
+  // go through all the slots in table
+  for (int i=0; i < table_.size(); i++) { // loop through til max table sie
+    if (table_[i] !=nullptr) { // if a slot isnt null
+      delete table_[i]; //delete 
+    }
+  }
 
 }
 
@@ -307,7 +340,12 @@ HashTable<K,V,Prober,Hash,KEqual>::~HashTable()
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 bool HashTable<K,V,Prober,Hash,KEqual>::empty() const
 {
-
+  if (Icount==0) { // that means bel
+      return true;  // if there are no real items 
+  }
+  else {
+    return false; //ekse its false
+  }
 }
 
 // To be completed
@@ -315,13 +353,40 @@ template<typename K, typename V, typename Prober, typename Hash, typename KEqual
 size_t HashTable<K,V,Prober,Hash,KEqual>::size() const
 {
 
+    //how many left including icount 
+    return +Icount; 
 }
 
 // To be completed
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 void HashTable<K,V,Prober,Hash,KEqual>::insert(const ItemType& p)
 {
+// check the load factor, might need to resize 
+  double lFactor = (double)fsCount/ (double)CAPACITIES[mIndex_]; 
+  if (lFactor < lf) { //its fine nothing nec
+  }
+  else {
+    resize(); // resize the table 
+  }
 
+  HASH_INDEX_T plHolder = probe(p.first); // find the slots key 
+
+  if (plHolder==npos) {
+      // no room in the table for it 
+      throw std::logic_error ("No room in table"); 
+  }
+    else if (table_[plHolder] ==nullptr) { // eg new key need to 
+      // put itinto the table slot 
+      table_[plHolder] =new HashItem(p); // key in new  
+      fsCount++; // update the counts given the insert 
+      // this asl 
+       Icount++; 
+
+    }
+    else { // case key is already there 
+      // change valu 
+      table_[plHolder]->item.second =p.second; // thie case key exists simply update second value 
+    }
 
 }
 
@@ -329,7 +394,16 @@ void HashTable<K,V,Prober,Hash,KEqual>::insert(const ItemType& p)
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 void HashTable<K,V,Prober,Hash,KEqual>::remove(const KeyType& key)
 {
-
+  HashItem* res = internalFind(key); // find the key and save it 
+  // need to check if the key is null or mark
+  if (res == nullptr) {
+    // if its null not there do nothing 
+  }
+  else {
+    res->deleted= true; // set deleted variable to true 
+    // rem decrease the counts as want
+    Icount--; 
+  }
 
 }
 
@@ -404,6 +478,44 @@ typename HashTable<K,V,Prober,Hash,KEqual>::HashItem* HashTable<K,V,Prober,Hash,
 template<typename K, typename V, typename Prober, typename Hash, typename KEqual>
 void HashTable<K,V,Prober,Hash,KEqual>::resize()
 {
+    // at max size or can we resizze and shift deleting items rem 
+    if (mIndex_+1 >= sizeof(CAPACITIES)/sizeof(CAPACITIES[0])) {
+      // cant resize throw the error 
+      throw std::logic_error("at max size"); 
+    }
+  // mark original table 
+    std::vector<HashItem*> origTable= table_; // original table 
+      // make the new empty table 
+      table_.clear();  // its empty 
+        // clear
+      mIndex_++; 
+      Icount=0;
+      fsCount=0; // set the counters back to 0 its empty 
+      table_.resize(CAPACITIES[mIndex_], nullptr); // they are all null
+
+      //go through items in table 
+      for (int i=0; i < origTable.size(); i++) {
+        if (origTable[i] == nullptr) {
+          // dont do anything its already null at that slot ]
+        }
+
+          else if (origTable[i]->deleted ==true) { //if items are marked deleted and true
+            delete origTable[i]; // throw the deleted items at the
+
+          }
+          else {
+            // put item in new table spot 
+            //prbe to find new spot and then move the pointer to the new table 
+            HASH_INDEX_T probeSpot = probe(origTable[i]->item.first); //prob for spot 
+
+            table_[probeSpot] = origTable[i]; // move the pointer to new sot 
+            //update the founts 
+            fsCount++;
+            Icount++; 
+
+          }
+      }
+
 
     
 }
@@ -424,8 +536,9 @@ HASH_INDEX_T HashTable<K,V,Prober,Hash,KEqual>::probe(const KeyType& key) const
         }
         // fill in the condition for this else if statement which should 
         // return 'loc' if the given key exists at this location
-        else if(/* Fill me in */) {
-            return loc;
+        
+        else if(!table_[loc]->deleted &&kequal_(table_[loc]->item.first, key)) {
+            return loc; // not deleted and equal keys then return 
         }
         loc = prober_.next();
         totalProbes_++;

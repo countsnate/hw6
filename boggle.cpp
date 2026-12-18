@@ -95,5 +95,32 @@ bool boggleHelper(const std::set<std::string>& dict, const std::set<std::string>
 								   std::string word, std::set<std::string>& result, unsigned int r, unsigned int c, int dr, int dc)
 {
 //add your solution here!
+ if (r >= board.size()) {
+  return false; // r is off the board 
+
+ }
+  // same with C
+
+  if (c >=board.size()) {
+    return false; // not ont eh board 
+  }
+
+  // add the letter at current square to word
+  word = word + board[r][c]; 
+    // if the word is in prefix and the call for next row next column finds word then longer word 
+  if (prefix.find(word)!= prefix.end() && boggleHelper(dict, prefix, board, word, result, r+dr, c+dc, dr, dc)) { // is the word in prefix and calling again eg going further wind word 
+    return true;  // longer was added 
+
+  }
+  // check see if word in disc meaning real word and ds F
+  if (dict.find(word)!=dict.end()) {
+    //insert the word into t 
+    result.insert(word); // insert into reso 
+    return true; 
+  }
+  else {
+      return false; 
+  }
+
 
 }
